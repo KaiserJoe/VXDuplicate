@@ -242,7 +242,23 @@ static NSTask *StartServer(void) {
     self.window.title = kAppName;
     self.window.minSize = NSMakeSize(900, 640);
     self.window.delegate = self;
-    [self.window center];
+    // 定位到鼠标所在屏幕: 主屏判定在多显示器下不可靠, 容易出现窗口落在另一块屏或屏幕外
+    NSPoint mouse = [NSEvent mouseLocation];
+    NSScreen *screen = nil;
+    for (NSScreen *s in [NSScreen screens]) {
+        if (NSPointInRect(mouse, [s frame])) { screen = s; break; }
+    }
+    if (!screen) screen = [NSScreen mainScreen] ?: [[NSScreen screens] firstObject];
+    if (screen) {
+        NSRect vis = screen.visibleFrame;
+        CGFloat w = MIN(rect.size.width, vis.size.width);
+        CGFloat h = MIN(rect.size.height, vis.size.height);
+        CGFloat x = vis.origin.x + (vis.size.width - w) / 2.0;
+        CGFloat y = vis.origin.y + (vis.size.height - h) / 2.0;
+        [self.window setFrame:NSMakeRect(x, y, w, h) display:NO];
+    } else {
+        [self.window center];
+    }
 
     NSView *container = [[NSView alloc] initWithFrame:rect];
 
