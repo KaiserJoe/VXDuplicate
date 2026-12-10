@@ -1,0 +1,17 @@
+# macOS
+.DS_Store
+
+# Python
+__pycache__/
+*.pyc
+
+# 构建产物：由 install_app.command 现场生成，不入库
+*.app/
+
+# 素材与中间产物：图片已内嵌进 page.html
+ai-cat/
+附件/
+.screenshots/
+
+# uTools 插件为独立分发形态，不随本仓库发布
+utools-插件/

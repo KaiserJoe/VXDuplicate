@@ -1,0 +1,64 @@
+#!/bin/bash
+# 构建 微信分身管理.app —— 一条命令从源码产出可运行的完整应用包
+# 用法: ./build.sh
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")" && pwd)"
+APP="$ROOT/微信分身管理.app"
+RES="$APP/Contents/Resources"
+LOGO="$ROOT/utools-插件/logo.png"
+
+echo "› 编译窗口壳 (arm64 + x86_64)"
+rm -rf "$APP"
+mkdir -p "$APP/Contents/MacOS" "$RES"
+clang -fobjc-arc -O -arch arm64 -arch x86_64 \
+      -framework Cocoa -framework WebKit \
+      -o "$APP/Contents/MacOS/manager" "$ROOT/app-shell/main.m"
+
+echo "› 复制资源"
+cp "$ROOT/server.py" "$RES/server.py"
+cp "$ROOT/page.html" "$RES/page.html"
+
+echo "› 生成图标"
+if [ -f "$LOGO" ]; then
+  ICONSET="$(mktemp -d)/AppIcon.iconset"
+  mkdir -p "$ICONSET"
+  for s in 16 32 64 128 256; do
+    sips -z "$s" "$s" "$LOGO" --out "$ICONSET/icon_${s}x${s}.png" >/dev/null
+    d=$((s * 2))
+    sips -z "$d" "$d" "$LOGO" --out "$ICONSET/icon_${s}x${s}@2x.png" >/dev/null
+  done
+  sips -z 512 512 "$LOGO" --out "$ICONSET/icon_512x512.png" >/dev/null
+  sips -z 1024 1024 "$LOGO" --out "$ICONSET/icon_512x512@2x.png" >/dev/null
+  iconutil -c icns "$ICONSET" -o "$RES/AppIcon.icns"
+else
+  echo "  ! 未找到图标源: $LOGO"
+fi
+
+echo "› 写入 Info.plist"
+cat > "$APP/Contents/Info.plist" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleDevelopmentRegion</key><string>zh_CN</string>
+  <key>CFBundleExecutable</key><string>manager</string>
+  <key>CFBundleIdentifier</key><string>com.local.wechat-clone-manager</string>
+  <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+  <key>CFBundleName</key><string>微信分身管理</string>
+  <key>CFBundleDisplayName</key><string>微信分身管理</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>1.0.0</string>
+  <key>CFBundleVersion</key><string>1.0.0</string>
+  <key>LSMinimumSystemVersion</key><string>12.0</string>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>NSHumanReadableCopyright</key><string>本工具与腾讯公司无关</string>
+</dict>
+</plist>
+PLIST
+
+echo "› ad-hoc 签名"
+codesign --force --deep --sign - "$APP" 2>/dev/null
+
+echo "✔ 构建完成: $APP"
