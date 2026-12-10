@@ -1,11 +1,11 @@
-// 微信分身管理 — 原生窗口壳(Objective-C)
+// 绿泡分身管理 — 原生窗口壳(Objective-C)
 // 职责: 提供独立窗口(WKWebView), 并托管 Python 本地服务的启动与退出清理。
 // 不承载业务逻辑; 业务全部在 Resources/server 内置运行时与 page.html。
 
 #import <Cocoa/Cocoa.h>
 #import <WebKit/WebKit.h>
 
-static NSString *const kAppName = @"微信分身管理";
+static NSString *const kAppName = @"绿泡分身管理";
 static NSString *const kBaseURL = @"http://127.0.0.1:8799";
 static NSString *const kAPIShutdown = @"http://127.0.0.1:8799/api/shutdown";
 static NSString *const kAPIStatus = @"http://127.0.0.1:8799/api/ping";
@@ -315,7 +315,7 @@ static NSTask *StartServer(void) {
     if (!ResolveServerCommand(&exe, &args)) {
         [self showFatal:@"应用包不完整"
                  detail:@"应用内既没有内置运行时，也找不到系统 Python 3。\n\n"
-                        @"请重新下载完整的「微信分身管理.app」；若从源码运行，"
+                        @"请重新下载完整的「绿泡分身管理.app」；若从源码运行，"
                         @"请先在终端执行 xcode-select --install 安装命令行工具。"];
         return;
     }

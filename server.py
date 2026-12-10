@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-微信分身管理 - 本地服务（真实执行 macOS 本机操作）
+绿泡分身管理 - 本地服务（真实执行 macOS 本机操作）
 运行: python3 server.py  -> 自动打开浏览器 http://127.0.0.1:8799
 
 能力:
@@ -35,11 +35,11 @@ from http.server import BaseHTTPRequestHandler, HTTPServer, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
 PORT = 8799
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.1.0"
 # 版本检查地址: 返回 {"version":"1.0.1","notes":"...","url":"下载页"} 的公开静态 JSON。
 # 留空 = 不联网; 仅在用户点「检查更新」时请求, 不做后台轮询。
 UPDATE_URL = ""
-LOG_PATH = os.path.expanduser("~/Library/Logs/微信分身管理/manager.log")
+LOG_PATH = os.path.expanduser("~/Library/Logs/绿泡分身管理/manager.log")
 OFFICIAL_PATH = "/Applications/WeChat.app"
 CLONE_DIR = os.path.expanduser("~/Applications")
 BUNDLE_BASE = "com.tencent.xinWeChat"
@@ -82,7 +82,7 @@ def check_update():
         return {"ok": True, "enabled": False, "current": APP_VERSION}
     try:
         req = urllib.request.Request(
-            UPDATE_URL, headers={"User-Agent": "wxclone-manager/" + APP_VERSION})
+            UPDATE_URL, headers={"User-Agent": "lvpao-manager/" + APP_VERSION})
         with urllib.request.urlopen(req, timeout=5) as r:
             data = json.loads(r.read().decode("utf-8"))
     except Exception as e:
@@ -244,7 +244,7 @@ def diag_text():
     import platform
     official = "存在" if os.path.exists(OFFICIAL_PATH) else "未找到"
     lines = [
-        "微信分身管理 诊断信息",
+        "绿泡分身管理 诊断信息",
         "生成时间: " + time.strftime("%Y-%m-%d %H:%M:%S"),
         "应用版本: v" + APP_VERSION,
         "运行方式: " + ("打包运行时" if getattr(sys, "frozen", False) else "源码"),
@@ -889,7 +889,7 @@ def restart_service():
 
 def stop_service():
     """关闭本地服务: 应答后结束本进程(页面随即失联)。
-    重新打开「微信分身管理」App 或运行 start.command 即可再次启动。"""
+    重新打开「绿泡分身管理」App 或运行 start.command 即可再次启动。"""
     threading.Timer(0.5, os._exit, args=(0,)).start()
     return {"ok": True, "note": "本地服务已关闭"}
 
@@ -1256,7 +1256,7 @@ if __name__ == "__main__":
     if busy:
         print("端口 %d 已被占用, 可能已有服务在运行: http://127.0.0.1:%d" % (PORT, PORT), flush=True)
     else:
-        print("微信分身管理 启动中…", flush=True)
+        print("绿泡分身管理 启动中…", flush=True)
         print("  服务端口: %d" % PORT, flush=True)
         print("  访问地址: http://127.0.0.1:%d" % PORT, flush=True)
     # 重启时旧进程刚释放端口, 稍等重试, 避免 Address already in use 导致服务起不来

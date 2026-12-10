@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0a7a3f">
-<title>微信分身管理</title>
+<title>绿泡分身管理</title>
 <style>
   :root{
     color-scheme: light;  /* 系统深色模式下仍按浅色渲染控件/滚动条, 避免与浅色界面冲突 */
@@ -295,7 +295,7 @@
 <body>
   <a class="skiplink" href="#list">跳到内容</a>
   <div class="top">
-    <h1>微信分身管理</h1>
+    <h1>绿泡分身管理</h1>
   </div>
   <main class="wrap">
     <div class="toolbar">
@@ -415,11 +415,12 @@
       <div class="msub">分身本体和聊天数据都存放在 macOS 的受保护目录里，不授予「完全磁盘访问权限」，应用只能看到空白并报错。</div>
       <ol class="glist">
         <li>点「打开系统设置」，进入「完全磁盘访问权限」</li>
-        <li>点 <b>+</b>，在应用程序里选择「微信分身管理」</li>
+        <li>点 <b>+</b>，在应用程序里选择「绿泡分身管理」</li>
         <li>打开右侧开关，回来点「我已授权」</li>
       </ol>
+      <div class="hnote">系统如果还弹出「想访问其他 App 的数据」，点「允许」——读取分身数据大小、迁移聊天数据需要它。</div>
       <div class="mops">
-        <button class="flat" onclick="closeGuide()">稍后</button>
+        <button class="flat" onclick="skipGuide()">稍后</button>
         <button class="flat" onclick="openFDA()">打开系统设置</button>
         <button class="create" onclick="recheckGuide()">我已授权</button>
       </div>
@@ -583,17 +584,30 @@ function load(btn){
   if(btn){ btn._label = btn.textContent; btn.disabled=true; btn.classList.add('busy');
            btn.textContent='检测中…'; }
   cnt.textContent='检测中…';
-  api('/api/wechat').then(d=>{
+  // 首次扫描可能触发系统授权弹窗: 8 秒未返回先给提示, 不让页面一直转圈
+  const ctl = new AbortController();
+  const timer = setTimeout(()=>ctl.abort(), 8000);
+  fetch('/api/wechat', {signal: ctl.signal}).then(r=>r.json()).then(d=>{
     if(!d.ok){ cnt.style.display='none'; addrSet('未连接', true);
       list.innerHTML='<div class="empty err">'+esc(d.error)+'</div>'; return; }
     const clones=d.apps.filter(x=>x.is_clone);
     cnt.style.display=''; addrSet('已连接', false);
     cnt.textContent='共 '+d.apps.length+' 个微信（官方'+(d.official?1:0)+' + 分身'+clones.length+'）';
     render(d);
-  }).catch(e=>{ list.innerHTML='<div class="empty">无法连接本地服务（'+esc(location.host||'—')+'）：'+esc(e.message)+
-      '。请点上方「重启服务」后重试。</div>';
-    cnt.style.display='none'; addrSet('未连接', true);
+  }).catch(e=>{
+    if(e.name === 'AbortError'){
+      list.innerHTML='<div class="empty">等待系统授权：请在弹出的提示里点「允许」；'+
+        '若没有提示，到「系统设置 → 隐私与安全性 → 完全磁盘访问权限」打开「绿泡分身管理」，'+
+        '再点「刷新状态」。</div>';
+      addrSet('等待授权', true);
+    } else {
+      list.innerHTML='<div class="empty">无法连接本地服务（'+esc(location.host||'—')+'）：'+esc(e.message)+
+        '。请点上方「重启服务」后重试。</div>';
+      addrSet('未连接', true);
+    }
+    cnt.style.display='none';
   }).finally(()=>{
+    clearTimeout(timer);
     if(btn){ btn.disabled=false; btn.classList.remove('busy');
              if(btn._label != null){ btn.textContent = btn._label; btn._label = null; } }
   });
@@ -1014,6 +1028,10 @@ function recheckGuide(){
   closeGuide();
   load();
 }
+function skipGuide(){
+  closeGuide();
+  load();
+}
 
 // ---- 检查更新(手动触发, 不做后台轮询) ----
 function checkUpdate(btn){
@@ -1061,12 +1079,10 @@ function fallbackCopy(text, done){
 document.getElementById('tipQr').addEventListener('contextmenu', e=>e.preventDefault());
 try{ localStorage.removeItem('wxclone_tip_qr'); }catch(_){}   // 清理旧版本遗留的本机上传码
 
-// 首次打开: 引导授予「完全磁盘访问权限」(只提示一次)
-try{
-  if(!localStorage.getItem(GUIDE_KEY)) setTimeout(openGuide, 700);
-}catch(_){}
-
-load();
+// 首次打开: 先引导授予「完全磁盘访问权限」, 授权前不扫描, 避免系统弹窗与引导叠在一起
+let guided = false;
+try{ guided = !!localStorage.getItem(GUIDE_KEY); }catch(_){}
+if(guided) load(); else setTimeout(openGuide, 700);
 </script>
 
 

@@ -1,12 +1,12 @@
 #!/bin/bash
-# 构建 微信分身管理.app —— 一条命令从源码产出可运行的完整应用包
+# 构建 绿泡分身管理.app —— 一条命令从源码产出可运行的完整应用包
 # 用法: ./build.sh
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
-APP="$ROOT/微信分身管理.app"
+APP="$ROOT/绿泡分身管理.app"
 RES="$APP/Contents/Resources"
-LOGO="$ROOT/utools-插件/logo.png"
+LOGO="$ROOT/brand/logo-1024.png"
 VER="$(sed -n 's/^APP_VERSION = "\(.*\)"/\1/p' "$ROOT/server.py")"
 [ -n "$VER" ] || { echo "! 无法从 server.py 读取 APP_VERSION"; exit 1; }
 
@@ -61,8 +61,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleExecutable</key><string>manager</string>
   <key>CFBundleIdentifier</key><string>com.local.wechat-clone-manager</string>
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
-  <key>CFBundleName</key><string>微信分身管理</string>
-  <key>CFBundleDisplayName</key><string>微信分身管理</string>
+  <key>CFBundleName</key><string>绿泡分身管理</string>
+  <key>CFBundleDisplayName</key><string>绿泡分身管理</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$VER</string>
