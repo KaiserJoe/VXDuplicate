@@ -7,6 +7,8 @@ ROOT="$(cd "$(dirname "$0")" && pwd)"
 APP="$ROOT/微信分身管理.app"
 RES="$APP/Contents/Resources"
 LOGO="$ROOT/utools-插件/logo.png"
+VER="$(sed -n 's/^APP_VERSION = "\(.*\)"/\1/p' "$ROOT/server.py")"
+[ -n "$VER" ] || { echo "! 无法从 server.py 读取 APP_VERSION"; exit 1; }
 
 echo "› 编译窗口壳 (arm64 + x86_64)"
 rm -rf "$APP"
@@ -14,6 +16,20 @@ mkdir -p "$APP/Contents/MacOS" "$RES"
 clang -fobjc-arc -O -arch arm64 -arch x86_64 \
       -framework Cocoa -framework WebKit \
       -o "$APP/Contents/MacOS/manager" "$ROOT/app-shell/main.m"
+
+echo "› 打包 Python 运行时 (零依赖分发)"
+python3 -c 'import PyInstaller' 2>/dev/null || {
+  echo "  ! 缺少 PyInstaller，请先执行: python3 -m pip install --user pyinstaller"; exit 1; }
+RTMP="$(mktemp -d)"
+PYINSTALLER_CONFIG_DIR="$RTMP/cache" python3 -m PyInstaller --noconfirm --clean --onedir \
+      --name server --target-arch universal2 \
+      --distpath "$RTMP/dist" --workpath "$RTMP/build" --specpath "$RTMP" \
+      --exclude-module tkinter --exclude-module unittest --exclude-module doctest \
+      --exclude-module pydoc --exclude-module lib2to3 --exclude-module asyncio \
+      --exclude-module test \
+      "$ROOT/server.py" 2>&1 | tail -3
+cp -R "$RTMP/dist/server" "$RES/server"
+rm -rf "$RTMP"
 
 echo "› 复制资源"
 cp "$ROOT/server.py" "$RES/server.py"
@@ -35,8 +51,8 @@ else
   echo "  ! 未找到图标源: $LOGO"
 fi
 
-echo "› 写入 Info.plist"
-cat > "$APP/Contents/Info.plist" <<'PLIST'
+echo "› 写入 Info.plist (版本 $VER)"
+cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -49,8 +65,8 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
   <key>CFBundleDisplayName</key><string>微信分身管理</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>1.0.0</string>
-  <key>CFBundleVersion</key><string>1.0.0</string>
+  <key>CFBundleShortVersionString</key><string>$VER</string>
+  <key>CFBundleVersion</key><string>$VER</string>
   <key>LSMinimumSystemVersion</key><string>12.0</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSHumanReadableCopyright</key><string>本工具与腾讯公司无关</string>

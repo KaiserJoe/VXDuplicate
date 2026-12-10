@@ -10,6 +10,8 @@
 
 把 `微信分身管理.app` 拖进「应用程序」文件夹（或双击 `install_app.command` 自动安装）。
 
+应用已内置运行环境，**不需要另装 Python**。
+
 首次打开若提示「无法验证开发者」，在「应用程序」里**右键 → 打开**，或到「系统设置 → 隐私与安全性」点「仍要打开」。
 
 ### 2. 授予一次权限
@@ -34,9 +36,11 @@
 
 ## 隐私
 
-本工具**只在本机读写，不联网、不上传任何数据**。
+本工具**不上传任何数据，也没有任何遥测与统计**。
 
-它读取的内容仅限：`/Applications`、`~/Applications`（找到微信与分身）、`~/Library/Containers`（统计数据占用）。没有任何遥测与统计。
+它读取的内容仅限：`/Applications`、`~/Applications`（找到微信与分身）、`~/Library/Containers`（统计数据占用）。
+
+联网只有一种情况：你主动点「功能说明 → 检查更新」时会访问一次版本地址（当前版本未配置该地址，因此不会产生任何网络请求）。
 
 ## 卸载
 
@@ -62,10 +66,13 @@
 
 ## 开发
 
-技术栈：Python 标准库本地服务（`server.py`）+ 单文件界面（`page.html`）+ 原生窗口壳（`app-shell/main.m`，Objective-C + WKWebView）。
+技术栈：Python 标准库本地服务（`server.py`）+ 单文件界面（`page.html`）+ 原生窗口壳（`app-shell/main.m`，Objective-C + WKWebView）。构建时用 PyInstaller 把 Python 运行时打进应用包。
 
 ```bash
-# 编译窗口壳并生成完整 App 包
+# 前置依赖（仅构建需要；使用者无需安装）
+python3 -m pip install --user pyinstaller
+
+# 编译窗口壳 + 打包内置运行时 + 生成完整 App 包
 ./build.sh
 
 # 调试模式：仅启动服务，用浏览器打开 http://127.0.0.1:8799
@@ -79,8 +86,10 @@ app-shell/main.m   原生窗口壳（启动服务、退出清理、失败提示�
 server.py          本地服务与全部业务逻辑
 page.html          界面（单文件，含内嵌图标资源）
 utools-插件/       uTools 版本的插件包
-build.sh           构建脚本
+build.sh           构建脚本（含运行时打包）
 ```
+
+版本号只需改 `server.py` 顶部的 `APP_VERSION`，`build.sh` 会写入 Info.plist。检查更新的地址同样在 `server.py` 顶部的 `UPDATE_URL`，留空即关闭。
 
 ## 免责声明
 

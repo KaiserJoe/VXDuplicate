@@ -25,15 +25,20 @@ import re
 import shutil
 import socket
 import subprocess
+import sys
 import tempfile
 import threading
 import time
+import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, HTTPServer, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
 PORT = 8799
 APP_VERSION = "1.0.0"
+# 版本检查地址: 返回 {"version":"1.0.1","notes":"...","url":"下载页"} 的公开静态 JSON。
+# 留空 = 不联网; 仅在用户点「检查更新」时请求, 不做后台轮询。
+UPDATE_URL = ""
 LOG_PATH = os.path.expanduser("~/Library/Logs/微信分身管理/manager.log")
 OFFICIAL_PATH = "/Applications/WeChat.app"
 CLONE_DIR = os.path.expanduser("~/Applications")
@@ -46,6 +51,53 @@ NON_CLONE_IDS = {
 }
 
 STATE = {"running": {}}  # 记录一次性迁移等状态(占位, 实际逻辑即时执行)
+
+
+def resource_dir():
+    """资源目录: 打包后为 .app/Contents/Resources, 源码运行时为脚本所在目录。
+    也支持 WXCLONE_RES 覆盖(便于调试打包后的资源)。"""
+    res = os.environ.get("WXCLONE_RES")
+    if res and os.path.isdir(res):
+        return res
+    if getattr(sys, "frozen", False):
+        # PyInstaller onedir: Resources/server/server → Resources
+        return os.path.dirname(os.path.dirname(os.path.abspath(sys.executable)))
+    return os.path.dirname(os.path.abspath(__file__))
+
+
+def launch_command():
+    """重启自身用的启动命令: 打包后直接运行内置可执行文件, 源码态用解释器"""
+    if getattr(sys, "frozen", False):
+        return [sys.executable]
+    return ["/usr/bin/python3", os.path.abspath(__file__)]
+
+
+def version_tuple(v):
+    return tuple(int(x) for x in re.findall(r"\d+", v or ""))
+
+
+def check_update():
+    """检查更新: 未配置 UPDATE_URL 时直接返回未启用, 不产生任何网络请求"""
+    if not UPDATE_URL:
+        return {"ok": True, "enabled": False, "current": APP_VERSION}
+    try:
+        req = urllib.request.Request(
+            UPDATE_URL, headers={"User-Agent": "wxclone-manager/" + APP_VERSION})
+        with urllib.request.urlopen(req, timeout=5) as r:
+            data = json.loads(r.read().decode("utf-8"))
+    except Exception as e:
+        print("检查更新失败:", e, file=sys.stderr, flush=True)
+        return {"ok": False, "current": APP_VERSION,
+                "error": "无法获取版本信息，请检查网络后重试"}
+    latest = str(data.get("version") or "").strip()
+    if not version_tuple(latest):
+        return {"ok": False, "current": APP_VERSION, "error": "版本信息格式不正确"}
+    return {
+        "ok": True, "enabled": True, "current": APP_VERSION, "latest": latest,
+        "has_update": version_tuple(latest) > version_tuple(APP_VERSION),
+        "notes": data.get("notes") or "",
+        "url": data.get("url") or "",
+    }
 
 
 def perror(e):
@@ -190,12 +242,12 @@ def dir_size_cached(path):
 def diag_text():
     """一键复制的诊断信息: 用户反馈时直接贴给开发者"""
     import platform
-    import sys
     official = "存在" if os.path.exists(OFFICIAL_PATH) else "未找到"
     lines = [
         "微信分身管理 诊断信息",
         "生成时间: " + time.strftime("%Y-%m-%d %H:%M:%S"),
         "应用版本: v" + APP_VERSION,
+        "运行方式: " + ("打包运行时" if getattr(sys, "frozen", False) else "源码"),
         "macOS: " + (platform.mac_ver()[0] or "-"),
         "Python: " + sys.version.split()[0],
         "服务端口: %d" % PORT,
@@ -821,10 +873,10 @@ def clone_repair(path, bundle_id=None):
 
 def restart_service():
     """重启本地服务: 由独立子进程等旧进程退出后重新拉起(端口自动复用)"""
-    script = os.path.abspath(__file__)
-    cwd = os.path.dirname(script)
-    inner = ('sleep 1; cd "%s" && nohup env -u PYTHONHOME -u PYTHONPATH '
-             '/usr/bin/python3 "%s" >/tmp/wxclone-manager.log 2>&1 &' % (cwd, script))
+    cmd = launch_command()
+    cwd = resource_dir()
+    inner = ('sleep 1; cd "%s" && nohup %s >/tmp/wxclone-manager.log 2>&1 &'
+             % (cwd, " ".join('"%s"' % c for c in cmd)))
     try:
         subprocess.Popen(["/bin/bash", "-c", inner], start_new_session=True,
                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
@@ -1096,8 +1148,11 @@ class Handler(BaseHTTPRequestHandler):
                 self._respond(200, data, "image/png")
             else:
                 self._respond(404, b"", "image/png")
+        elif url.path == "/api/version":
+            self._respond(200, json.dumps(check_update(), ensure_ascii=False),
+                          "application/json; charset=utf-8")
         elif url.path in ("/", "/index.html"):
-            page = os.path.join(os.path.dirname(os.path.abspath(__file__)), "page.html")
+            page = os.path.join(resource_dir(), "page.html")
             self._respond(200, open(page, encoding="utf-8").read(),
                           "text/html; charset=utf-8")
         else:
@@ -1155,6 +1210,12 @@ class Handler(BaseHTTPRequestHandler):
                 return {"ok": True, "note": "已打开系统设置"}
             if action == "diag":
                 return {"ok": True, "text": diag_text()}
+            if action == "open_url":
+                u = (req.get("url") or "").strip()
+                if not u.startswith(("http://", "https://")):
+                    return {"ok": False, "error": "仅支持打开网页链接"}
+                subprocess.run(["open", u], capture_output=True)
+                return {"ok": True}
             if action == "restart":
                 return restart_service()
             if action == "shutdown":

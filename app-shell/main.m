@@ -1,6 +1,6 @@
 // 微信分身管理 — 原生窗口壳(Objective-C)
 // 职责: 提供独立窗口(WKWebView), 并托管 Python 本地服务的启动与退出清理。
-// 不承载业务逻辑; 业务全部在 Resources/server.py 与 page.html。
+// 不承载业务逻辑; 业务全部在 Resources/server 内置运行时与 page.html。
 
 #import <Cocoa/Cocoa.h>
 #import <WebKit/WebKit.h>
@@ -92,29 +92,39 @@ static void CallShutdown(void) {
 
 #pragma mark - Python 与服务进程
 
-static NSString *FindPython(void) {
-    NSMutableArray *candidates = [NSMutableArray array];
-    // 优先使用随包内置运行时(零依赖分发), 其次系统与常见路径
-    NSString *res = [[NSBundle mainBundle] resourcePath];
-    if (res) [candidates addObject:[res stringByAppendingPathComponent:@"python/bin/python3"]];
-    [candidates addObjectsFromArray:@[@"/usr/bin/python3",
-                                      @"/opt/homebrew/bin/python3",
-                                      @"/usr/local/bin/python3"]];
+// 组装启动命令: 优先内置打包运行时(零依赖), 回退系统 Python 跑源码
+static BOOL ResolveServerCommand(NSString **outPath, NSArray<NSString *> **outArgs) {
     NSFileManager *fm = [NSFileManager defaultManager];
-    for (NSString *path in candidates) {
-        if ([fm isExecutableFileAtPath:path]) return path;
+    NSString *res = [[NSBundle mainBundle] resourcePath];
+    if (res) {
+        NSString *bin = [res stringByAppendingPathComponent:@"server/server"];
+        if ([fm isExecutableFileAtPath:bin]) {
+            if (outPath) *outPath = bin;
+            if (outArgs) *outArgs = @[];
+            return YES;
+        }
     }
-    return nil;
+    for (NSString *path in @[@"/usr/bin/python3",
+                             @"/opt/homebrew/bin/python3",
+                             @"/usr/local/bin/python3"]) {
+        if ([fm isExecutableFileAtPath:path]) {
+            if (outPath) *outPath = path;
+            if (outArgs) *outArgs = @[@"server.py"];
+            return YES;
+        }
+    }
+    return NO;
 }
 
 static NSTask *StartServer(void) {
-    NSString *python = FindPython();
+    NSString *exe = nil;
+    NSArray<NSString *> *args = nil;
     NSString *res = [[NSBundle mainBundle] resourcePath];
-    if (!python || !res) return nil;
+    if (!res || !ResolveServerCommand(&exe, &args)) return nil;
 
     NSTask *task = [[NSTask alloc] init];
-    task.executableURL = [NSURL fileURLWithPath:python];
-    task.arguments = @[@"server.py"];
+    task.executableURL = [NSURL fileURLWithPath:exe];
+    task.arguments = args;
     task.currentDirectoryURL = [NSURL fileURLWithPath:res];
 
     NSMutableDictionary *env = [[[NSProcessInfo processInfo] environment] mutableCopy];
@@ -135,7 +145,7 @@ static NSTask *StartServer(void) {
 
     @try {
         [task launch];
-        AppendLog(@"已启动本地服务: %@ server.py", python);
+        AppendLog(@"已启动本地服务: %@ %@", exe, [args componentsJoinedByString:@" "]);
         return task;
     } @catch (NSException *e) {
         AppendLog(@"启动本地服务失败: %@", e.reason);
@@ -300,10 +310,13 @@ static NSTask *StartServer(void) {
         [self loadPage];
         return;
     }
-    if (!FindPython()) {
-        [self showFatal:@"缺少 Python 3 运行环境"
-                 detail:@"本工具需要一个 Python 3 运行环境才能工作。\n\n"
-                        @"请在终端执行 xcode-select --install 安装命令行工具后，重新打开应用。"];
+    NSString *exe = nil;
+    NSArray<NSString *> *args = nil;
+    if (!ResolveServerCommand(&exe, &args)) {
+        [self showFatal:@"应用包不完整"
+                 detail:@"应用内既没有内置运行时，也找不到系统 Python 3。\n\n"
+                        @"请重新下载完整的「微信分身管理.app」；若从源码运行，"
+                        @"请先在终端执行 xcode-select --install 安装命令行工具。"];
         return;
     }
     self.serverTask = StartServer();

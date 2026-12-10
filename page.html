@@ -402,6 +402,7 @@
     <div class="hnote">分身位于 /Applications 或 ~/Applications，与官方版各占一套登录态，可同时多开。</div>
 </div>
       <div class="mops">
+        <button class="flat" onclick="checkUpdate(this)">检查更新</button>
         <button class="flat" onclick="copyDiag(this)">复制诊断信息</button>
         <button class="flat" onclick="closeHint()">关闭</button>
       </div>
@@ -1012,6 +1013,22 @@ function openFDA(){
 function recheckGuide(){
   closeGuide();
   load();
+}
+
+// ---- 检查更新(手动触发, 不做后台轮询) ----
+function checkUpdate(btn){
+  if(btn.disabled) return;
+  const old = btn.textContent;
+  btn.disabled = true; btn.textContent = '检查中…';
+  api('/api/version').then(r=>{
+    if(!r.ok) throw new Error(r.error || '检查更新失败');
+    if(!r.enabled){ toast('当前版本 v' + r.current); return; }
+    if(!r.has_update){ toast('已是最新版本 v' + r.current); return; }
+    toast('发现新版本 v' + r.latest + (r.notes ? '：' + r.notes : ''));
+    if(r.url) api('/open_url', {url: r.url});
+  }).catch(e=>toast(e.message, true)).finally(()=>{
+    btn.disabled = false; btn.textContent = old;
+  });
 }
 
 // ---- 复制诊断信息(反馈时直接贴) ----
