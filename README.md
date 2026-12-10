@@ -6,9 +6,9 @@
 
 ## 下载
 
-从 GitHub Releases 下载 `绿泡分身管理.app.zip`（macOS 12+，已内置运行环境）。
+从 [Releases](https://github.com/KaiserJoe/VXDuplicate/releases/latest) 下载 `VXDuplicate-v1.1.0-macOS.zip`（macOS 12+，已内置运行环境）。
 
-uTools 不上架商店，离线安装包同样放在 Releases，下载后自行离线安装。
+uTools 不上架商店，离线安装包  同样放在 Releases，在 uTools 的「插件应用 → 离线安装」中选择该文件即可。
 
 ## 使用
 
