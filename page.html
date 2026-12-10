@@ -2,7 +2,7 @@
 <html lang="zh-CN"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#0a7a3f">
+<meta name="theme-color" content="#07c160">
 <title>绿泡分身管理</title>
 <style>
   :root{
@@ -71,11 +71,6 @@
   body { font-family: var(--font-ui);
          background: var(--page); color: var(--ink); padding-bottom: 60px;
          overflow-x: clip; caret-color: var(--green-700); }
-  .top { background: var(--green-700); color: var(--white); padding: 18px 22px;
-         display: flex; align-items: center; justify-content: space-between;
-         flex-wrap: wrap; gap: 4px 16px; }
-  .top h1 { font-size: 18px; font-weight: 600; text-wrap: balance;
-           overflow-wrap: break-word; min-width: 0; }
   /* 常驻显示本地服务的实际监听地址(取页面自身来源, 与端口设置天然一致) */
   .dock { position: fixed; right: 16px; bottom: 16px; display: flex;
           flex-direction: column; align-items: flex-end; gap: 8px; z-index: 8; }
@@ -91,7 +86,7 @@
   .dock .addr .al { color: var(--muted); }
   .dock .addr .dot { background: var(--green); }
   .dock .addr.off .dot { background: var(--red); }
-  .wrap { max-width: 940px; margin: 20px auto 0; padding: 0 16px; }
+  .wrap { max-width: 940px; margin: 28px auto 0; padding: 0 16px; }
   .toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
   .toolbar .badge { flex-basis: 100%; align-self: flex-start; margin-top: 4px; }
   .badge { font-size: 13px; color: var(--green-700); background: var(--green-bg);
@@ -287,6 +282,11 @@
               box-shadow: 0 4px 14px var(--shadow-4); }
   .skiplink:focus-visible { transform: translateY(0); }
 
+  /* 视觉隐藏标题: 窗口标题栏已显示名称, 页面内不重复, 但保留文档语义 */
+  .sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+        overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%);
+        white-space: nowrap; border: 0; }
+
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
   }
@@ -294,9 +294,7 @@
 </head>
 <body>
   <a class="skiplink" href="#list">跳到内容</a>
-  <div class="top">
-    <h1>绿泡分身管理</h1>
-  </div>
+  <h1 class="sr">绿泡分身管理</h1>
   <main class="wrap">
     <div class="toolbar">
       <button class="create" id="btnNew" onclick="newClone(this)">+ 新建克隆</button>
@@ -312,7 +310,6 @@
   <div class="dock">
     <button class="flat" id="btnTip" onclick="openTip()">对我有用</button>
     <button class="flat" id="btnHint" onclick="openHint()">功能说明</button>
-    <button class="flat" id="btnRestart" onclick="restartService(this)">重启服务</button>
     <span class="addr" id="addr"><span class="dot"></span><span class="al" id="addrState">检测中…</span><b translate="no">—</b></span>
   </div>
 
@@ -322,7 +319,7 @@
       <div class="msub" id="rDesc"></div>
       <div class="mcur" id="rCur"></div>
       <div id="rPickWrap">
-        <div class="mlabel">选择这个分身实际存放数据的目录（选中后会把它的 ID 设为该目录名）：</div>
+        <div class="mlabel">选择这个分身的数据目录（会把它的 ID 设为目录名）：</div>
         <div class="mlist" id="rList"></div>
       </div>
       <div class="mops" id="rOps"></div>
@@ -353,7 +350,7 @@
       <div class="tiphead">
         <div class="htxt">
           <h2 id="tipTitle">请小猫喝杯瑞幸</h2>
-          <div class="msub">金额仅为心意示意，支持小工具继续更新。</div>
+          <div class="msub">金额仅为心意，感谢支持。</div>
         </div>
       </div>
       <div class="tipgrid">
@@ -386,18 +383,17 @@
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="hTitle">
       <h2 id="hTitle">功能说明</h2>
       <div class="hint-in">    <ul class="hlist">
-      <li><span class="fn">新建微信克隆</span><span class="fd">名称可中文，只作应用名；数据路径固定用英文序号（com.tencent.xinWeChat.clone.1/2/3…）。</span></li>
-      <li><span class="fn">刷新</span><span class="fd">重新检测所有微信的版本、运行状态和数据。</span></li>
-      <li><span class="fn">重启服务</span><span class="fd">本地服务异常或改动不生效时用；重启时页面短暂断开，随后自动恢复。</span></li>
-      <li><span class="fn">启动 / 退出</span><span class="fd">按当前状态只显示可用的那个：未运行显示「启动」，运行中显示「退出」。</span></li>
-      <li><span class="fn">更新到官方版</span><span class="fd">用官方微信覆盖分身本体；数据独立保存，不受影响。</span></li>
-      <li><span class="fn">改名</span><span class="fd">只重命名应用（.app），数据路径不变。</span></li>
-      <li><span class="fn">换图标</span><span class="fd">把图片拖到卡片左侧的图标上，或点击图标选择文件。支持PNG/JPG， 也可直接选 .icns。</span></li>
-      <li><span class="fn">恢复原图标</span><span class="fd">改图标后，用备份 AppIcon.icns.bak 一键还原原始图标</span></li>
-      <li><span class="fn">修复</span><span class="fd">分身的签名失效时会直接重新签名（不打扰你）；若是 ID 被还原成官方 ID、或数据目录丢失，会列出可用的数据目录，你确认后写回 ID 并重新签名。</span></li>
-      <li><span class="fn">删除分身</span><span class="fd">弹窗里选择是否连数据一起删；默认保留聊天记录与登录状态。</span></li>
+      <li><span class="fn">新建微信克隆</span><span class="fd">可用中文，只作显示名；数据路径固定为 com.tencent.xinWeChat.clone.N。</span></li>
+      <li><span class="fn">刷新</span><span class="fd">重新检测微信的版本、状态与数据。</span></li>
+      <li><span class="fn">启动 / 退出</span><span class="fd">按状态显示「启动」或「退出」。</span></li>
+      <li><span class="fn">更新到官方版</span><span class="fd">用官方版覆盖分身本体，数据不受影响。</span></li>
+      <li><span class="fn">改名</span><span class="fd">只改应用名，数据路径不变。</span></li>
+      <li><span class="fn">换图标</span><span class="fd">拖图到卡片图标或点击选择；支持 PNG / JPG / .icns。</span></li>
+      <li><span class="fn">恢复原图标</span><span class="fd">用备份 AppIcon.icns.bak 还原原始图标</span></li>
+      <li><span class="fn">修复</span><span class="fd">签名失效会自动重签；若 ID 被还原或数据目录丢失，会列出候选目录，确认后写回并重签。</span></li>
+      <li><span class="fn">删除分身</span><span class="fd">可选择是否连数据一起删；默认保留聊天记录。</span></li>
       <li><span class="fn">打开 Finder</span><span class="fd">打开这个分身的数据目录。</span></li>
-      <li><span class="fn">打赏</span><span class="fd">点选四档咖啡（¥9.9 美式 / ¥15.9 生椰 / ¥19.9 丝绒 / ¥24.9 厚乳），微信扫码支付，金额为心意示意。</span></li>
+      <li><span class="fn">打赏</span><span class="fd">四档咖啡，微信扫码支付；金额仅为心意。</span></li>
     </ul>
     <div class="hnote">分身位于 /Applications 或 ~/Applications，与官方版各占一套登录态，可同时多开。</div>
 </div>
@@ -412,13 +408,13 @@
   <div class="mask" id="guideMask">
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="gTitle">
       <h2 id="gTitle">首次使用：授予一次访问权限</h2>
-      <div class="msub">分身本体和聊天数据都存放在 macOS 的受保护目录里，不授予「完全磁盘访问权限」，应用只能看到空白并报错。</div>
+      <div class="msub">分身和聊天数据在 macOS 受保护目录中；未授予「完全磁盘访问权限」时应用读不到数据。</div>
       <ol class="glist">
         <li>点「打开系统设置」，进入「完全磁盘访问权限」</li>
-        <li>点 <b>+</b>，在应用程序里选择「绿泡分身管理」</li>
-        <li>打开右侧开关，回来点「我已授权」</li>
+        <li>点 <b>+</b>，选择「绿泡分身管理」</li>
+        <li>打开开关，回来点「我已授权」</li>
       </ol>
-      <div class="hnote">系统如果还弹出「想访问其他 App 的数据」，点「允许」——读取分身数据大小、迁移聊天数据需要它。</div>
+      <div class="hnote">系统若弹出「想访问其他 App 的数据」，点「允许」；读取数据大小、迁移聊天需要它。</div>
       <div class="mops">
         <button class="flat" onclick="skipGuide()">稍后</button>
         <button class="flat" onclick="openFDA()">打开系统设置</button>
@@ -579,15 +575,18 @@ function addrSet(state, bad){
   document.getElementById('addr').classList.toggle('off', !!bad);
 }
 
-function load(btn){
+let loadSeq = 0;
+function load(btn,isRetry){
+  const seq = ++loadSeq;
   const list=document.getElementById('list'), cnt=document.getElementById('count');
   if(btn){ btn._label = btn.textContent; btn.disabled=true; btn.classList.add('busy');
            btn.textContent='检测中…'; }
   cnt.textContent='检测中…';
-  // 首次扫描可能触发系统授权弹窗: 8 秒未返回先给提示, 不让页面一直转圈
+  // 首次扫描可能触发系统授权弹窗: 8 秒未返回先给提示并自动重试, 不让页面一直卡住
   const ctl = new AbortController();
-  const timer = setTimeout(()=>ctl.abort(), 8000);
+  const timer = setTimeout(()=>ctl.abort(), isRetry ? 20000 : 8000);
   fetch('/api/wechat', {signal: ctl.signal}).then(r=>r.json()).then(d=>{
+    if(seq !== loadSeq) return;
     if(!d.ok){ cnt.style.display='none'; addrSet('未连接', true);
       list.innerHTML='<div class="empty err">'+esc(d.error)+'</div>'; return; }
     const clones=d.apps.filter(x=>x.is_clone);
@@ -595,19 +594,27 @@ function load(btn){
     cnt.textContent='共 '+d.apps.length+' 个微信（官方'+(d.official?1:0)+' + 分身'+clones.length+'）';
     render(d);
   }).catch(e=>{
+    if(seq !== loadSeq) return;
     if(e.name === 'AbortError'){
+      if(!isRetry){
+        cnt.style.display='none'; addrSet('等待授权', true);
+        list.innerHTML='<div class="empty">等待系统授权：请点弹窗里的「允许」，页面会自动重试…</div>';
+        setTimeout(()=>{ if(seq === loadSeq) load(null, true); }, 1200);
+        return;
+      }
       list.innerHTML='<div class="empty">等待系统授权：请在弹出的提示里点「允许」；'+
-        '若没有提示，到「系统设置 → 隐私与安全性 → 完全磁盘访问权限」打开「绿泡分身管理」，'+
+        '若无弹窗，到「系统设置 → 隐私与安全性 → 完全磁盘访问权限」打开「绿泡分身管理」，'+
         '再点「刷新状态」。</div>';
       addrSet('等待授权', true);
     } else {
       list.innerHTML='<div class="empty">无法连接本地服务（'+esc(location.host||'—')+'）：'+esc(e.message)+
-        '。请点上方「重启服务」后重试。</div>';
+        '。App 会自动恢复服务；若持续失败，请重新打开 App。</div>';
       addrSet('未连接', true);
     }
     cnt.style.display='none';
   }).finally(()=>{
     clearTimeout(timer);
+    if(seq !== loadSeq) return;
     if(btn){ btn.disabled=false; btn.classList.remove('busy');
              if(btn._label != null){ btn.textContent = btn._label; btn._label = null; } }
   });
@@ -623,32 +630,11 @@ function doAct(action, path, btn){
   }).catch(e=>{ end(btn); toast('操作失败：'+e.message, true); });
 }
 
-function restartService(btn){
-  if(!confirm('确定重启本地服务（'+(location.host||'—')+'）？\n重启期间页面会短暂断开，随后自动恢复。')) return;
-  if(btn){ btn.disabled=true; btn.classList.add('busy'); btn.textContent='重启中…'; }
-  toast('正在重启本地服务（'+(location.host||'—')+'）…');
-  fetch('/restart',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})
-    .catch(()=>{});
-  // 先等旧进程退出、新进程起来, 再轮询到可用后整页刷新
-  setTimeout(pollRestart, 1600);
-}
-
-function pollRestart(){
-  let n=0;
-  const t=setInterval(()=>{
-    n++;
-    fetch('/api/wechat',{cache:'no-store'}).then(r=>r.json()).then(d=>{
-      if(d && d.ok){ clearInterval(t); location.reload(); }
-    }).catch(()=>{});
-    if(n>=30){ clearInterval(t); location.reload(); }
-  }, 500);
-}
-
 function validName(n){ return /^[A-Za-z0-9\u4e00-\u9fa5]{1,12}$/.test(n); }
 
 function newClone(btn){
   if(OPERATING){ toast('有操作正在进行，请稍候', true); return; }
-  const name=prompt('分身名称（可中文，只作应用名；数据路径自动用英文序号）：','工作');
+  const name=prompt('分身名称（可用中文；数据路径自动编号）：','工作');
   if(!name) return;
   if(!validName(name.trim())){ toast('名称仅限中文/字母/数字，≤12字', true); return; }
   if(!confirm('将复制官方微信生成分身“'+name.trim()+'”，需占用几百MB~1GB，确认？')) return;
@@ -657,7 +643,7 @@ function newClone(btn){
     end(btn);
     if(!d.ok){ toast(d.error,true); return; }
     toast(d.note||'已创建'); render(d.apps);
-    alert('创建成功。首次启动请在该分身里登录一次，生成独立数据。');
+    alert('创建成功。首次启动请登录一次，生成独立数据。');
   }).catch(e=>{ end(btn); toast('创建失败：'+e.message,true); });
 }
 
@@ -696,7 +682,6 @@ function doDelete(btn){
     end(btn); closeDel();
     if(d.apps) render(d.apps);   // 无论成败都刷新: 可能"应用已删但数据未删净"
     if(!d.ok){ toast(d.error, true); return; }
-    if(d.warn){ toast(d.warn, 'warn'); return; }  // 有残留: 需手动关闭, 可复制命令
     toast(d.note||'已删除');
   }).catch(e=>{ end(btn); closeDel(); toast(e.message,true); });
 }
@@ -779,9 +764,9 @@ function applyIconFile(path, file, el){
     }
     const img = new Image();
     img.onload = ()=>{
-      let msg = '将按 Apple 圆角矩形(squircle)处理并替换这个分身的图标，确认？';
+      let msg = '将按 Apple 圆角矩形处理后替换图标，确认？';
       if(img.naturalWidth < 256 || img.naturalHeight < 256){
-        msg = '图片较小（'+img.naturalWidth+'×'+img.naturalHeight+'），放大后可能模糊。\n仍按 squircle 处理并替换图标？';
+        msg = '图片较小（'+img.naturalWidth+'×'+img.naturalHeight+'），放大后可能模糊。\n仍要替换图标？';
       }
       if(!confirm(msg)) return;
       sendIcon(path, toSquirclePNG(img, 1024).split(',')[1], false, el);
@@ -863,10 +848,10 @@ function showRepairModal(d){
   const cands = d.candidates || [];
   document.getElementById('rTitle').textContent = '修复分身 · ' + (d.own_id ? '数据目录丢失' : 'ID 被还原');
   document.getElementById('rDesc').textContent = d.own_id
-    ? 'ID 正常，但它指向的数据目录不见了。下面列出没有被任何分身使用的目录，很可能就是它（被改名或移动过）；选实际存数据的那一个。'
+    ? '数据目录不见了。下面列出未被任何分身使用的目录（可能被改名或移动），选实际存数据的那个。'
     : (cands.length
-        ? '分身的 ID 被还原成了官方 ID，所以指向官方数据、看不到自己的聊天记录。选中它原来的数据目录，改回 ID 就能找回。'
-        : '分身的 ID 被还原成了官方 ID，而系统里没有可用的旧目录。可分配一个新序号，让它有自己的数据目录（聊天记录从零开始）。');
+        ? 'ID 被还原成官方 ID，导致指向官方数据、看不到自己的记录。选中原数据目录，改回 ID 即可找回。'
+        : 'ID 被还原成官方 ID，且没有可用旧目录。可分配新序号，为它创建独立数据目录（聊天从零开始）。');
   document.getElementById('rCur').innerHTML =
     '分身：<b>'+esc(d.name)+'</b><br>'+
     '当前 BundleID：<b translate="no">'+esc(d.bundle_id)+'</b><br>'+

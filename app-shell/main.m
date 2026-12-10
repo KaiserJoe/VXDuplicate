@@ -155,12 +155,14 @@ static NSTask *StartServer(void) {
 
 #pragma mark - AppDelegate
 
-@interface AppDelegate : NSObject <NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate>
+@interface AppDelegate : NSObject <NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate>
 @property (strong) NSWindow *window;
 @property (strong) WKWebView *webView;
 @property (strong) NSTextField *statusLabel;
 @property (strong) NSTask *serverTask;
 @property (assign) BOOL startedServerHere;
+@property (assign) BOOL terminating;
+@property (assign) NSInteger autoRestarts;
 @property (assign) NSInteger pollCount;
 @property (assign) NSInteger navRetries;
 @end
@@ -178,6 +180,7 @@ static NSTask *StartServer(void) {
 }
 
 - (void)applicationWillTerminate:(NSNotification *)note {
+    self.terminating = YES;   // 主动退出: 不触发服务自动重启
     if (self.startedServerHere) {
         AppendLog(@"应用退出, 关闭本地服务");
         CallShutdown();
@@ -277,6 +280,7 @@ static NSTask *StartServer(void) {
     self.webView = [[WKWebView alloc] initWithFrame:rect configuration:config];
     self.webView.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
     self.webView.navigationDelegate = self;
+    self.webView.UIDelegate = self;   // 页面里的 alert/confirm/prompt 需要它才会弹出
     @try {
         [self.webView setValue:@NO forKey:@"drawsBackground"];   // 避免加载瞬间白闪
     } @catch (NSException *e) {}
@@ -326,6 +330,7 @@ static NSTask *StartServer(void) {
         return;
     }
     self.startedServerHere = YES;
+    [self attachServerMonitor];
     self.pollCount = 0;
     [self waitForServer];
 }
@@ -333,6 +338,7 @@ static NSTask *StartServer(void) {
 - (void)waitForServer {
     self.pollCount += 1;
     if (ServerIsReady()) {
+        self.autoRestarts = 0;
         [self loadPage];
         return;
     }
@@ -363,6 +369,51 @@ static NSTask *StartServer(void) {
     [self.webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:kBaseURL]]];
 }
 
+#pragma mark 服务进程守护
+
+- (void)attachServerMonitor {
+    __weak AppDelegate *weakSelf = self;
+    self.serverTask.terminationHandler = ^(NSTask *task) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [weakSelf serverDidExit];
+        });
+    };
+}
+
+// 服务进程意外退出时自动重新拉起, 页面随后自动刷新, 用户无感
+- (void)serverDidExit {
+    if (self.terminating) return;            // App 主动退出, 正常结束
+    if (!self.startedServerHere) return;     // 服务不是本 App 启动的, 不接管
+    if (self.autoRestarts >= 3) {            // 连续崩溃: 停止循环, 暴露日志
+        AppendLog(@"本地服务连续异常退出 3 次, 停止自动重启");
+        [self showFatal:@"本地服务反复异常退出"
+                 detail:[NSString stringWithFormat:
+                         @"已自动重启 %ld 次仍未恢复。\n\n常见原因：端口 8799 被其他程序占用。\n\n最近日志：\n%@",
+                         (long)self.autoRestarts, LogTail(12)]];
+        return;
+    }
+    self.autoRestarts += 1;
+    AppendLog(@"本地服务意外退出, 第 %ld 次自动重启", (long)self.autoRestarts);
+    [self setStatus:@"本地服务已断开，正在自动恢复…"];
+
+    NSString *exe = nil;
+    NSArray<NSString *> *args = nil;
+    if (!ResolveServerCommand(&exe, &args)) {
+        [self showFatal:@"应用包不完整"
+                 detail:@"找不到内置运行时，请重新下载完整的「绿泡分身管理.app」。"];
+        return;
+    }
+    self.serverTask = StartServer();
+    if (!self.serverTask) {
+        [self showFatal:@"本地服务启动失败"
+                 detail:@"无法拉起本地服务。请打开菜单「显示 → 打开日志目录」查看 manager.log 后反馈。"];
+        return;
+    }
+    [self attachServerMonitor];
+    self.pollCount = 0;
+    [self waitForServer];
+}
+
 #pragma mark WKNavigationDelegate
 
 - (void)webView:(WKWebView *)webView didFinishNavigation:(WKNavigation *)navigation {
@@ -383,6 +434,61 @@ static NSTask *StartServer(void) {
     } else {
         [self setStatus:@"界面加载失败，请点菜单「显示 → 重新载入」重试"];
     }
+}
+
+#pragma mark WKUIDelegate (页面 alert / confirm / prompt)
+
+// WKWebView 默认不实现这三个方法: 页面里的 confirm 静默返回 false、prompt 返回 null,
+// 表现为「点按钮没反应」。用系统弹窗补齐, 必须回调 completionHandler 否则 JS 会一直等待。
+
+- (void)webView:(WKWebView *)webView
+    runJavaScriptAlertPanelWithMessage:(NSString *)message
+                      initiatedByFrame:(WKFrameInfo *)frame
+                     completionHandler:(void (^)(void))completionHandler {
+    NSAlert *alert = [[NSAlert alloc] init];
+    alert.messageText = kAppName;
+    alert.informativeText = message ?: @"";
+    [alert addButtonWithTitle:@"好"];
+    [alert beginSheetModalForWindow:self.window completionHandler:^(NSModalResponse resp) {
+        completionHandler();
+    }];
+}
+
+- (void)webView:(WKWebView *)webView
+    runJavaScriptConfirmPanelWithMessage:(NSString *)message
+                         initiatedByFrame:(WKFrameInfo *)frame
+                        completionHandler:(void (^)(BOOL result))completionHandler {
+    NSAlert *alert = [[NSAlert alloc] init];
+    alert.messageText = kAppName;
+    alert.informativeText = message ?: @"";
+    [alert addButtonWithTitle:@"确定"];
+    [alert addButtonWithTitle:@"取消"];
+    [alert beginSheetModalForWindow:self.window completionHandler:^(NSModalResponse resp) {
+        completionHandler(resp == NSAlertFirstButtonReturn);
+    }];
+}
+
+- (void)webView:(WKWebView *)webView
+    runJavaScriptTextInputPanelWithPrompt:(NSString *)prompt
+                              defaultText:(NSString *)defaultText
+                         initiatedByFrame:(WKFrameInfo *)frame
+                        completionHandler:(void (^)(NSString *result))completionHandler {
+    NSAlert *alert = [[NSAlert alloc] init];
+    alert.messageText = kAppName;
+    alert.informativeText = prompt ?: @"";
+    [alert addButtonWithTitle:@"确定"];
+    [alert addButtonWithTitle:@"取消"];
+    NSTextField *input = [[NSTextField alloc] initWithFrame:NSMakeRect(0, 0, 280, 24)];
+    input.stringValue = defaultText ?: @"";
+    alert.accessoryView = input;
+    [alert.window setInitialFirstResponder:input];
+    [alert beginSheetModalForWindow:self.window completionHandler:^(NSModalResponse resp) {
+        if (resp == NSAlertFirstButtonReturn) {
+            completionHandler(input.stringValue ?: @"");
+        } else {
+            completionHandler(nil);
+        }
+    }];
 }
 
 #pragma mark 错误提示

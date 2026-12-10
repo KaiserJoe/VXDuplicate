@@ -65,13 +65,6 @@ def resource_dir():
     return os.path.dirname(os.path.abspath(__file__))
 
 
-def launch_command():
-    """重启自身用的启动命令: 打包后直接运行内置可执行文件, 源码态用解释器"""
-    if getattr(sys, "frozen", False):
-        return [sys.executable]
-    return ["/usr/bin/python3", os.path.abspath(__file__)]
-
-
 def version_tuple(v):
     return tuple(int(x) for x in re.findall(r"\d+", v or ""))
 
@@ -633,7 +626,6 @@ def clone_delete(path, with_data=False):
     except Exception as e:
         return {"ok": False, "error": f"删除失败: {perror(e)}"}
     # 需要连带删除数据容器时, 清除其 bundle id 对应的数据容器
-    warn = None
     if with_data:
         if bid and bid != BUNDLE_BASE:
             container = data_path_of(bid)
@@ -642,23 +634,18 @@ def clone_delete(path, with_data=False):
                 if full:
                     deleted.append("数据容器")
                 elif left and all(is_system_meta(x) for x in left):
-                    # Data 目录(聊天记录/登录态)已清空, 只残留系统标记文件
-                    deleted.append("数据")
-                    warn = ("数据已清空；容器内残留 " + str(len(left)) +
-                            " 个 macOS 系统标记文件（不含任何聊天记录，系统会自动回收）。"
-                            "如需立刻移除，可在终端执行：sudo rm -rf \"" + container + "\"")
+                    # 聊天数据已清空, 仅剩 containermanagerd 的系统标记文件:
+                    # 无需用户处理, macOS 会自动回收, 也不再提示手动命令
+                    deleted.append("数据（系统标记文件由 macOS 自动回收）")
                 else:
                     return {"ok": False,
                             "error": ("分身已删，但数据未删净（用户数据仍在）：" + container +
-                                      "。请在终端执行：sudo rm -rf \"" + container +
-                                      "\"；或给「终端」开启「完全磁盘访问权限」后重试")}
+                                      "。请在「终端」中执行：sudo rm -rf \"" + container +
+                                      "\"（先在「系统设置 → 隐私与安全性 → 完全磁盘访问权限」给终端开启权限）")}
     note = "已删除分身(" + " + ".join(deleted) + ")"
     if was_running:
         note += "（删除前已自动退出分身）"
-    res = {"ok": True, "note": note}
-    if warn:
-        res["warn"] = warn
-    return res
+    return {"ok": True, "note": note}
 
 
 # ---------------------------------------------------------------------------
@@ -870,22 +857,6 @@ def clone_repair(path, bundle_id=None):
 # ---------------------------------------------------------------------------
 # 数据路径迁移(软链)
 # ---------------------------------------------------------------------------
-
-def restart_service():
-    """重启本地服务: 由独立子进程等旧进程退出后重新拉起(端口自动复用)"""
-    cmd = launch_command()
-    cwd = resource_dir()
-    inner = ('sleep 1; cd "%s" && nohup %s >/tmp/wxclone-manager.log 2>&1 &'
-             % (cwd, " ".join('"%s"' % c for c in cmd)))
-    try:
-        subprocess.Popen(["/bin/bash", "-c", inner], start_new_session=True,
-                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                         stderr=subprocess.DEVNULL)
-    except Exception as e:
-        return {"ok": False, "error": f"重启失败: {e}"}
-    threading.Timer(0.4, os._exit, args=(0,)).start()
-    return {"ok": True, "note": "本地服务正在重启…"}
-
 
 def stop_service():
     """关闭本地服务: 应答后结束本进程(页面随即失联)。
@@ -1216,8 +1187,6 @@ class Handler(BaseHTTPRequestHandler):
                     return {"ok": False, "error": "仅支持打开网页链接"}
                 subprocess.run(["open", u], capture_output=True)
                 return {"ok": True}
-            if action == "restart":
-                return restart_service()
             if action == "shutdown":
                 return stop_service()
             return {"ok": False, "error": "未知操作"}
