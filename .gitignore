@@ -8,6 +8,9 @@ __pycache__/
 # 构建产物：由 install_app.command 现场生成，不入库
 *.app/
 
+# 发布产物：App / DMG / uTools 离线包
+Product/
+
 # 品牌素材源：已内嵌进 page.html，不入库
 brand/tip-cats/
 brand/pay-qr.jpg

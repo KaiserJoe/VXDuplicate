@@ -35,7 +35,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
 PORT = 8799
-APP_VERSION = "1.1.0"
+APP_VERSION = "1.1.1"
 # 版本检查地址: 返回 {"version":"1.0.1","notes":"...","url":"下载页"} 的公开静态 JSON。
 # 留空 = 不联网; 仅在用户点「检查更新」时请求, 不做后台轮询。
 UPDATE_URL = ""

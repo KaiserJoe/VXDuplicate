@@ -78,3 +78,20 @@ echo "› ad-hoc 签名"
 codesign --force --deep --sign - "$APP" 2>/dev/null
 
 echo "✔ 构建完成: $APP"
+
+echo "› 生成安装包 (Product/)"
+PRODUCT="$ROOT/Product"
+mkdir -p "$PRODUCT"
+rm -rf "$PRODUCT/绿泡分身管理.app"
+ditto "$APP" "$PRODUCT/绿泡分身管理.app"
+
+DMG="$PRODUCT/绿泡分身管理-$VER.dmg"
+STAGE="$(mktemp -d)"
+ditto "$APP" "$STAGE/绿泡分身管理.app"
+ln -s /Applications "$STAGE/Applications"
+rm -f "$DMG"
+hdiutil create -volname "绿泡分身管理 $VER" -srcfolder "$STAGE" \
+        -ov -format UDZO -quiet "$DMG"
+rm -rf "$STAGE"
+echo "✔ 应用: $PRODUCT/绿泡分身管理.app"
+echo "✔ 安装包: $DMG"

@@ -6,15 +6,15 @@
 
 ## 下载
 
-从 [Releases](https://github.com/KaiserJoe/VXDuplicate/releases/latest) 下载 `VXDuplicate-v1.1.0-macOS.zip`（macOS 12+，已内置运行环境）。
+从 [Releases](https://github.com/KaiserJoe/VXDuplicate/releases/latest) 下载 `绿泡分身管理-1.1.1.dmg`（macOS 12+，已内置运行环境）。
 
-uTools 不上架商店，离线安装包 `VXDuplicate-v1.1.0-utools.upxs` 同样放在 Releases，在 uTools 的「插件应用 → 离线安装」中选择该文件即可。
+uTools 不上架商店，离线安装包 `绿泡分身管理器-1.1.1.upxs` 同样放在 Releases，在 uTools 的「插件应用 → 离线安装」中选择该文件即可。
 
 ## 使用
 
 ### 1. 安装
 
-把 `绿泡分身管理.app` 拖进「应用程序」文件夹（或双击 `install_app.command` 自动安装）。
+双击下载的 `绿泡分身管理-1.1.1.dmg`，把窗口里的 `绿泡分身管理.app` 拖到旁边的「Applications」文件夹即可（从源码构建时也可双击 `install_app.command` 自动安装）。
 
 应用已内置运行环境，**不需要另装 Python**。
 
